@@ -63,6 +63,12 @@ def embed_books(books: dict[int, str]) -> dict[int, np.ndarray]:
 def embed_text(text: str) -> np.ndarray:
     return normalize_rows(get_embedder().encode([text]))[0]
 
+def embed_texts(texts: list[str]) -> np.ndarray:
+    if not texts:
+        return np.zeros((0, 0), dtype=np.float32)
+    return normalize_rows(get_embedder().encode(texts))
+
+
 if __name__ == "__main__":
     import sys
 
@@ -70,11 +76,19 @@ if __name__ == "__main__":
     from app.models import Book
     from app.recommendations import _book_text
 
-    query = " ".join(sys.argv[1:]) or "Lubię kosmos i sci-fi"
+    query = " ".join(sys.argv[1:]) or "Lubię kosmos i science-fiction"
     with SessionLocal() as db:
         books = db.query(Book).all()
     vectors = embed_books({b.id: _book_text(b) for b in books})
-    query_vector = embed_text(query)
-    print(f'Query: "{query}"\n')
+
+    same_book = next((b for b in books if b.title.lower().startswith(query.lower())), None)
+    if same_book:
+        query_vector = vectors[same_book.id]
+        books = [b for b in books if b.id != same_book.id]
+        print(f'Books similar to "{same_book.title}":\n')
+    else:
+        query_vector = embed_text(query)
+        print(f'Query: "{query}"\n')
+
     for book in sorted(books, key=lambda b: -float(vectors[b.id] @ query_vector)):
         print(f"{float(vectors[book.id] @ query_vector):.3f}  {book.title}")

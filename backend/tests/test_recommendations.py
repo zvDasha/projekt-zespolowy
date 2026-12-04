@@ -88,3 +88,53 @@ def test_no_profile_means_no_model_call(client, db, make_book, fake_embedder):
     _, headers = make_reader(db)
     client.get("/recommendations", headers=headers)
     assert fake_embedder.calls == 0
+
+
+# ---------- step 3: the user's own reviews ----------
+
+def add_my_review(db, user, book, rating, comment=None):
+    """A review needs a confirmed reservation of the same user (DB trigger)."""
+    from app.models import Review
+    copy = BookCopy(book_id=book.id, inventory_number=f"MY-{book.id}-{user.id}", status="borrowed")
+    db.add(copy)
+    db.flush()
+    reservation = Reservation(user_id=user.id, book_copy_id=copy.id, status="confirmed")
+    db.add(reservation)
+    db.flush()
+    db.add(Review(user_id=user.id, book_id=book.id, reservation_id=reservation.id,
+                  rating=rating, comment=comment))
+    db.flush()
+
+
+def test_liked_book_pulls_similar_books_up(client, db, make_book):
+    loved = make_book("Kosmiczna odyseja", genre="Powieść", description="Podróż w kosmos.")
+    make_book("Wojna i pokój", genre="Powieść", description="Historia i wojna.", copies=1)
+    make_book("Solaris", genre="Powieść", description="Obca planeta.", copies=1)
+    user, headers = make_reader(db)
+    add_my_review(db, user, loved, 5)
+
+    r = client.get("/recommendations", headers=headers)
+    assert titles(r)[0] == "Solaris"
+    assert "reviews" in r.json()["used_signals"]
+    assert "Podobna do 'Kosmiczna odyseja' (twoja ocena: 5/5)" in r.json()["items"][0]["reasons"]
+
+
+def test_disliked_book_pushes_similar_books_down(client, db, make_book):
+    hated = make_book("Średniowiecze", genre="Powieść", description="Historia i wojna.")
+    make_book("Bitwa", genre="Powieść", description="Wojna.", copies=1)
+    make_book("Psy i koty", genre="Powieść", description="Zwierzęta.", copies=1)
+    user, headers = make_reader(db)
+    add_my_review(db, user, hated, 1)
+
+    assert titles(client.get("/recommendations", headers=headers)) == ["Psy i koty", "Bitwa"]
+
+
+def test_review_comment_shapes_the_taste(client, db, make_book):
+    # the book itself is neutral, the comment says what the reader liked about it
+    read = make_book("Zbiór opowiadań", genre="Powieść", description="Różne opowiadania.")
+    make_book("Wojna i pokój", genre="Powieść", description="Historia i wojna.", copies=1)
+    make_book("Solaris", genre="Powieść", description="Obca planeta.", copies=1)
+    user, headers = make_reader(db)
+    add_my_review(db, user, read, 5, comment="Najlepsze było opowiadanie o kosmos")
+
+    assert titles(client.get("/recommendations", headers=headers))[0] == "Solaris"

@@ -3,19 +3,30 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
-from app.embeddings import embed_books, embed_text
+from app.embeddings import embed_books, embed_text, embed_texts, normalize_rows
 from app.models import Book, BookCopy, Reservation, Review, User
 
-# Score weights (sum = 1.0). Tuned by hand; later steps add more signals.
-W_FIELD = 0.35
-W_TEXT = 0.35
-W_QUALITY = 0.2
+# Score weights (sum = 1.0). Tuned by hand.
+W_FIELD = 0.25
+W_TEXT = 0.25
+W_REVIEWS = 0.25
+W_QUALITY = 0.15
 W_AVAILABLE = 0.1
+
+# Ratings that count as "liked" / "disliked"; 3 is neutral and ignored.
+LIKE_MIN_RATING = 4
+DISLIKE_MAX_RATING = 2
+# Book-to-book similarity above which we say "similar to <book> you rated 5/5".
+REVIEW_REASON_THRESHOLD = 0.45
 
 # Raw cosine similarity above which we tell the user "matches your interests".
 TEXT_REASON_THRESHOLD = 0.35
+
+# Below Noise the texts are unrelated
+SIM_NOISE = 0.25
+SIM_STRONG = 0.6
 
 # Bayesian average: a book with a single 5/5 should not beat one with twenty 4.5/5.
 PRIOR_RATING = 3.0
@@ -66,6 +77,9 @@ class Candidate:
     avg_rating: Optional[float]
     rating_count: int
     text_similarity: float = 0.0
+    review_affinity: float = 0.0          
+    similar_to: Optional[tuple[str, int]] = None
+    similar_to_sim: float = 0.0
     score: float = 0.0
     reasons: list[str] = field(default_factory=list)
 
@@ -140,37 +154,90 @@ def _add_text_similarity(candidates: list[Candidate], profile_text: str) -> None
         # both vectors have length 1, so the dot product = cosine similarity
         c.text_similarity = float(book_vectors[c.book.id] @ user_vector)
 
-# Min-max scaling
-def _scale_to_unit(values: list[float]) -> list[float]:
-    low, high = min(values), max(values)
-    if high - low < 1e-6:
-        return [0.0 for _ in values]
-    return [(v - low) / (high - low) for v in values]
+def _load_user_reviews(db: Session, user: User) -> list[Review]:
+    return (
+        db.query(Review)
+        .options(joinedload(Review.book))
+        .filter(Review.user_id == user.id)
+        .all()
+    )
 
+
+def _review_vectors(reviews: list[Review]) -> list:
+    """One vector per review: the reviewed book, shifted towards the user's comment.
+    "Świetna, wciągająca fantastyka" says more about the taste than the rating alone."""
+    book_vectors = embed_books({r.book_id: _book_text(r.book) for r in reviews})
+    with_comment = [r for r in reviews if r.comment]
+    comment_vectors = dict(zip([r.id for r in with_comment], embed_texts([r.comment for r in with_comment])))
+    vectors = []
+    for r in reviews:
+        v = book_vectors[r.book_id]
+        if r.id in comment_vectors:
+            v = normalize_rows((v + comment_vectors[r.id])[None, :])[0]
+        vectors.append(v)
+    return vectors
+
+
+def _add_review_affinity(candidates: list[Candidate], reviews: list[Review]) -> None:
+    liked = [r for r in reviews if r.rating >= LIKE_MIN_RATING]
+    disliked = [r for r in reviews if r.rating <= DISLIKE_MAX_RATING]
+    if not candidates or not (liked or disliked):
+        return
+
+    signal_reviews = liked + disliked
+    review_vectors = _review_vectors(signal_reviews)
+    candidate_vectors = embed_books({c.book.id: _book_text(c.book) for c in candidates})
+
+    for c in candidates:
+        best_like, best_dislike = 0.0, 0.0
+        for review, vector in zip(signal_reviews, review_vectors):
+            sim = float(candidate_vectors[c.book.id] @ vector)
+            fit = _similarity_to_fit(sim)
+            if review.rating >= LIKE_MIN_RATING:
+                strength = (review.rating - 3) / 2          # 5/5 -> 1.0, 4/5 -> 0.5
+                if fit * strength > best_like:
+                    best_like = fit * strength
+                    c.similar_to = (review.book.title, review.rating)
+                    c.similar_to_sim = sim
+            else:
+                strength = (3 - review.rating) / 2          # 1/5 -> 1.0, 2/5 -> 0.5
+                best_dislike = max(best_dislike, fit * strength)
+        c.review_affinity = best_like - best_dislike
+
+def _similarity_to_fit(sim: float) -> float:
+    return min(1.0, max(0.0, (sim - SIM_NOISE) / (SIM_STRONG - SIM_NOISE)))
 
 def recommend(db: Session, user: User, limit: int = 10) -> tuple[list[Candidate], list[str]]:
     candidates = _load_candidates(db, user)
     field_weights = genre_weights_for_field(user.field_of_study)
     profile_text = _user_profile_text(user)
+    reviews = _load_user_reviews(db, user)
 
     used_signals = []
     if field_weights:
         used_signals.append("field_of_study")
     if profile_text:
         used_signals.append("text_similarity")
+    if any(r.rating != 3 for r in reviews):
+        used_signals.append("reviews")
 
     _add_text_similarity(candidates, profile_text)
-    text_fits = _scale_to_unit([c.text_similarity for c in candidates]) if candidates else []
-
-    for c, text_fit in zip(candidates, text_fits):
+    _add_review_affinity(candidates, reviews)
+    for c in candidates:
         field_fit = field_weights.get(normalize(c.book.genre), 0.0)
+        text_fit = _similarity_to_fit(c.text_similarity) if profile_text else 0.0
+        review_fit = (c.review_affinity + 1) / 2 
         c.score = (
             W_FIELD * field_fit
             + W_TEXT * text_fit
+            + W_REVIEWS * review_fit
             + W_QUALITY * _quality(c)
             + W_AVAILABLE * (1.0 if c.available > 0 else 0.0)
         )
-        if c.text_similarity >= TEXT_REASON_THRESHOLD and text_fit >= 0.5:
+        if c.similar_to and c.similar_to_sim >= REVIEW_REASON_THRESHOLD:
+            title, rating = c.similar_to
+            c.reasons.append(f"Podobna do '{title}' (twoja ocena: {rating}/5)")
+        if c.text_similarity >= TEXT_REASON_THRESHOLD:
             c.reasons.append("Pasuje do Twoich zainteresowań")
         if field_fit >= 0.5:
             c.reasons.append(f"Pasuje do kierunku: {user.field_of_study}")
