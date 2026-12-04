@@ -117,7 +117,7 @@ export default function Profile() {
                   />
                 </label>
                 <small className="muted">
-                  Te informacje przygotują Twój profil na uruchomienie rekomendacji AI.
+                  Na tej podstawie dobieramy dla Ciebie rekomendacje AI.
                 </small>
               </>
             )}

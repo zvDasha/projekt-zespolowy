@@ -3,7 +3,7 @@ import Layout from './components/Layout';
 import Catalog from './pages/Catalog';
 import BookDetails from './pages/BookDetails';
 import CoverScanner from './pages/CoverScanner';
-import Upcoming from './pages/Upcoming';
+import Recommendations from './pages/Recommendations';
 import Auth from './pages/Auth';
 import Profile from './pages/Profile';
 import Reservations from './pages/Reservations';
@@ -26,7 +26,6 @@ export default function App() {
         <Route path="katalog" element={<Catalog key="catalog" />} />
         <Route path="ksiazki/:id" element={<BookDetails />} />
         <Route path="skanowanie" element={<CoverScanner />} />
-        <Route path="rekomendacje" element={<Upcoming />} />
         <Route path="kluby" element={<ChatRooms connected={connected} />} />
         <Route path="logowanie" element={<Auth key="login" />} />
         <Route path="rejestracja" element={<Auth key="register" mode="register" />} />
@@ -36,6 +35,7 @@ export default function App() {
           <Route path="profil" element={<Profile />} />
           <Route path="rezerwacje" element={<Reservations />} />
           <Route path="ulubione" element={<Favorites />} />
+          <Route path="rekomendacje" element={<Recommendations />} />
         </Route>
         <Route element={<Protected roles={['librarian', 'admin']} />}>
           <Route path="bibliotekarz" element={<ManagementLayout />}>
