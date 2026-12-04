@@ -27,6 +27,7 @@ def get_recommendations(
                 cover_url=c.book.cover_url,
                 available_copies=c.available,
                 average_rating=round(c.avg_rating, 2) if c.avg_rating is not None else None,
+                score=round(c.score, 3),
                 reasons=c.reasons,
             )
             for c in candidates
