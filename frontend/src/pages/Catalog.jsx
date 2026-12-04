@@ -195,7 +195,7 @@ export default function Catalog({ home = false }) {
             <div>
               <span className="eyebrow">NA TWOJEJ FALI</span>
               <h2>Czytanie zaczyna się od ciekawości.</h2>
-              <p>Opowiedz nam o swoich zainteresowaniach. Przygotuj profil na rekomendacje AI.</p>
+              <p>Opowiedz nam o swoich zainteresowaniach, a AI dobierze książki dla Ciebie.</p>
             </div>
             <Link to="/rekomendacje" className="button button-outline">
               Poznaj rekomendacje

@@ -497,7 +497,8 @@ test('dashboard reports actual library counts and unfinished modules are explici
   await page.goto('/admin/ustawienia');
   await expect(page.getByRole('heading', { name: 'Ustawienia są w przygotowaniu' })).toBeVisible();
   await page.goto('/rekomendacje');
-  await expect(page.getByText('W przygotowaniu', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Rekomendacje AI' })).toBeVisible();
+  await expect(page.getByText('W przygotowaniu', { exact: true })).toHaveCount(0);
   await page.goto('/kluby');
   await expect(page.getByRole('heading', { name: 'Pokoje tematyczne' })).toBeVisible();
   await expect(page.getByLabel('Napisz wiadomość w pokoju')).toBeVisible();
