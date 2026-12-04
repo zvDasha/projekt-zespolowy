@@ -249,3 +249,20 @@ class ChatMessageResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class RecommendedBook(BaseModel):
+    id: int
+    title: str
+    author: str
+    genre: str
+    cover_url: Optional[str] = None
+    available_copies: int
+    average_rating: Optional[float] = None
+    score: float
+    reasons: list[str]
+
+class RecommendationsResponse(BaseModel):
+    used_signals: list[str]
+    items: list[RecommendedBook]
+

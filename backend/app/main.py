@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.init_db import init_database
 from app import realtime
-from app.routers import auth, users, books, reservations, reviews, book_import, favorites, cover_scan, chat
+from app.routers import auth, users, books, reservations, reviews, book_import, favorites, cover_scan, chat, recommendations
 
 
 @asynccontextmanager
@@ -33,6 +33,7 @@ app.include_router(reviews.router)
 app.include_router(book_import.router)
 app.include_router(favorites.router)
 app.include_router(chat.router)
+app.include_router(recommendations.router)
 
 
 @app.get("/health")

@@ -77,3 +77,34 @@ def make_book(db):
         db.flush()
         return book
     return _make
+
+FAKE_CONCEPTS = {
+    "kosmos": 0, "obca": 0, "obcą": 0, "planeta": 0, "science-fiction": 0,
+    "zwierzęta": 1, "zwierząt": 1, "weterynaria": 1, "pies": 1, "koty": 1,
+    "programowanie": 2, "kod": 2, "algorytmy": 2, "python": 2,
+    "historia": 3, "wojna": 3, "średniowiecze": 3,
+}
+
+
+class FakeEmbedder:
+    calls = 0
+
+    def encode(self, texts):
+        import numpy as np
+        FakeEmbedder.calls += 1
+        vectors = np.zeros((len(texts), 5), dtype=np.float32)
+        for row, text in enumerate(texts):
+            for word in text.lower().replace(".", " ").replace(",", " ").split():
+                if word in FAKE_CONCEPTS:
+                    vectors[row, FAKE_CONCEPTS[word]] += 1
+            vectors[row, 4] = 0.1  # small shared component, like real models have
+        return vectors
+
+
+@pytest.fixture(autouse=True)
+def fake_embedder():
+    from app.embeddings import set_embedder
+    FakeEmbedder.calls = 0
+    set_embedder(FakeEmbedder())
+    yield FakeEmbedder
+    set_embedder(None)
