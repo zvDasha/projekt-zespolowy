@@ -73,6 +73,7 @@ def genre_weights_for_field(field_of_study: Optional[str]) -> dict[str, float]:
 @dataclass
 class Candidate:
     book: Book
+    total: int
     available: int
     avg_rating: Optional[float]
     rating_count: int
@@ -88,6 +89,7 @@ def _load_candidates(db: Session, user: User) -> list[Candidate]:
     copies = (
         db.query(
             BookCopy.book_id,
+            func.count().label("total"),
             func.count().filter(BookCopy.status == "available").label("available"),
         )
         .group_by(BookCopy.book_id)
@@ -112,6 +114,7 @@ def _load_candidates(db: Session, user: User) -> list[Candidate]:
     rows = (
         db.query(
             Book,
+            func.coalesce(copies.c.total, 0),
             func.coalesce(copies.c.available, 0),
             ratings.c.avg,
             func.coalesce(ratings.c.cnt, 0),
@@ -122,8 +125,8 @@ def _load_candidates(db: Session, user: User) -> list[Candidate]:
         .all()
     )
     return [
-        Candidate(book=b, available=a, avg_rating=float(avg) if avg is not None else None, rating_count=n)
-        for b, a, avg, n in rows
+        Candidate(book=b, total=t, available=a, avg_rating=float(avg) if avg is not None else None, rating_count=n)
+        for b, t, a, avg, n in rows
     ]
 
 # Bayesian average

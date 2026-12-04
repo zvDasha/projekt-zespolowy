@@ -257,6 +257,7 @@ class RecommendedBook(BaseModel):
     author: str
     genre: str
     cover_url: Optional[str] = None
+    total_copies: int
     available_copies: int
     average_rating: Optional[float] = None
     score: float
