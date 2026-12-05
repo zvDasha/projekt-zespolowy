@@ -12,7 +12,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Library AI API", lifespan=lifespan)
+app = FastAPI(title="Library AI API", lifespan=lifespan, telemetry={"logs": False})
 app.middleware("http")(realtime.notify_changes)
 app.include_router(realtime.router)
 

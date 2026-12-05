@@ -110,5 +110,12 @@ def main(dry_run: bool) -> None:
                 print(f"  MISSING  {book.title} (searched: {title} / {author})")
             time.sleep(1) 
 
+        if dry_run:
+            db.rollback()
+            print(f"\nDry run: found {found} covers, nothing saved.")
+        else:
+            db.commit()
+            print(f"\nSaved {found} covers to the database.")
+
 if __name__ == "__main__":
     main(dry_run="--dry-run" in sys.argv)
