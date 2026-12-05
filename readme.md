@@ -10,15 +10,13 @@ Jeżeli brakuje pliku `.env`, należy utworzyć go z szablonu:
 cp .env.example .env
 ```
 
-Uruchomienie frontendu, backendu i bazy danych jedną komendą:
+Uruchom aplikację i poczekaj na zakończenie budowania:
 
 ```bash
 docker compose up -d --build
 ```
 
 Strona jest dostępna pod adresem [localhost:3000](http://localhost:3000), backend na porcie `8000`, a dokumentacja API w [Swagger UI](http://localhost:8000/docs). Baza danych korzysta z portu `5432`.
-
- Jeśli port `3000` zajmuje wcześniej uruchomione `npm run dev`, proces należy zakończyć przez `Ctrl+C`. Po zmianach w kodzie należy powtórzyć polecenie Docker z `--build`.
 
 Nowa baza automatycznie otrzymuje przykładowe książki (wraz z okładkami) i konta:
 
@@ -28,41 +26,36 @@ Nowa baza automatycznie otrzymuje przykładowe książki (wraz z okładkami) i k
 | Bibliotekarz | librarian@library.pl | lib123 |
 | Administrator | admin@library.pl | admin123 |
 
-Zatrzymanie projektu z zachowaniem danych:
+## 2. Dodawanie książek i okładek
+
+Zaloguj się jako bibliotekarz lub administrator.
+W panelu zarządzania dodaj książki ręcznie albo otwórz **Import książek**.
+Wybierz CSV/XLSX, sprawdź plik i kliknij **Importuj poprawne wiersze**.
+
+Po imporcie uruchom wyszukiwanie okładek w kontenerze:
+
+```bash
+docker compose exec backend python -u -m scripts.fetch_covers
+```
+
+Poczekaj na **`Saved N covers to the database.`** — dopiero wtedy zapis jest zakończony.
+Odśwież stronę przez **Ctrl+Shift+R**.
+
+## 3. Zatrzymanie i ponowny start
 
 ```bash
 docker compose down
+docker compose up -d
 ```
 
-**Opcja `-v` usuwa wolumen bazy danych — należy ją pominąć.**
+Nie dodawaj `-v` do `down`, jeśli chcesz zachować dane.
+Po zmianach w kodzie lub zależnościach uruchom `docker compose up -d --build`.
 
-## 2. Praca nad frontendem React
+## 4. Gdy coś nie działa
 
-Automatyczne odświeżanie strony przez Vite wymaga Node.js **22.12.0 lub nowszego** oraz przygotowanego `.env`.
+Sprawdź kontenery i logi backendu:
 
 ```bash
-docker compose -f docker-compose.yml -f frontend/compose.yml stop frontend
-docker compose up -d --build
-cd frontend
-npm ci
-npm run dev
+docker compose ps
+docker compose logs --tail=50 backend
 ```
-
-Frontend działa pod adresem [localhost:3000](http://localhost:3000). Terminal Vite pozostaje otwarty; `Ctrl+C` zatrzymuje serwer. Backend i baza nadal działają w Dockerze.
-
-Sprawdzenie kompilacji i testy jednostkowe, w osobnym terminalu w katalogu `frontend`:
-
-```bash
-npm run build
-npm test
-```
-
-## 3. Okładki książek
-
-Uzupełnienie okładek wymaga działającego backendu oraz Node.js. Z katalogu `frontend`:
-
-```bash
-LIBRARY_EMAIL=librarian@library.pl LIBRARY_PASSWORD=lib123 npm run covers
-```
-
-Skrypt uzupełnia wyłącznie brakujące adresy okładek.
