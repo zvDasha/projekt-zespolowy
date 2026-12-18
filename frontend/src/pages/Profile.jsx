@@ -9,6 +9,7 @@ export const roleLabels = {
   reader: 'Czytelnik',
   librarian: 'Bibliotekarz',
   admin: 'Administrator',
+  super_admin: 'Superadministrator',
 };
 export default function Profile() {
   const { user, setUser } = useAuth();

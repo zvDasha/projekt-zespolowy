@@ -69,19 +69,13 @@ def admin_update_user(
             detail="User not found"
         )
 
-    if user.id == admin_user.id and update_data.is_active is False:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Admin cannot deactivate their own account"
-        )
+    if user.role == "super_admin":
+        raise HTTPException(status_code=403, detail="Cannot modify the super administrator")
 
-    if user.id == admin_user.id and update_data.role and update_data.role != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Admin cannot remove their own admin role"
-        )
+    if admin_user.role != "super_admin" and (user.role == "admin" or update_data.role == "admin"):
+        raise HTTPException(status_code=403, detail="Only the super administrator can manage admins")
 
-    update_dict = update_data.model_dump(exclude_unset=True)
+    update_dict = update_data.model_dump(exclude_none=True)
     for field, value in update_dict.items():
         setattr(user, field, value)
 

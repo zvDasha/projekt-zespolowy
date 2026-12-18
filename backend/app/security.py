@@ -109,7 +109,8 @@ def get_current_user(
 def require_roles(*allowed_roles: str):
     """Dependency to check if the current user has one of the allowed roles."""
     def role_checker(current_user: User = Depends(get_current_user)) -> User:
-        if current_user.role not in allowed_roles:
+        role = "admin" if current_user.role == "super_admin" else current_user.role
+        if role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Operation not permitted for this role"

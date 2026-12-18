@@ -12,14 +12,14 @@ class User(Base):
     password_hash = Column(String(255), nullable=True)
     google_id = Column(String(255), unique=True, nullable=True)
     full_name = Column(String(150), nullable=False)
-    role = Column(String(20), default="reader", nullable=False)  # reader | librarian | admin
+    role = Column(String(20), default="reader", nullable=False)  # reader | librarian | admin | super_admin
     field_of_study = Column(String(150), nullable=True)
     preferences_text = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     __table_args__ = (
-        CheckConstraint("role IN ('reader', 'librarian', 'admin')", name="check_user_role"),
+        CheckConstraint("role IN ('reader', 'librarian', 'admin', 'super_admin')", name="check_user_role"),
     )
 
     reservations = relationship("Reservation", back_populates="user", cascade="all, delete-orphan")

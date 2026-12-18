@@ -24,7 +24,13 @@ function SortHeader({ label, columnKey, sort, onSort }) {
   );
 }
 
-function UserRow({ user, self, busy, update }) {
+function UserRow({ user, currentUser, busy, update }) {
+  const self = user.id === currentUser.id;
+  const isSuperAdmin = currentUser.role === 'super_admin';
+  const locked = self || user.role === 'super_admin' || (user.role === 'admin' && !isSuperAdmin);
+  const options = Object.entries(roleLabels).filter(
+    ([key]) => key !== 'super_admin' && (key !== 'admin' || isSuperAdmin),
+  );
   const [role, setRole] = useState(user.role);
   useEffect(() => setRole(user.role), [user.role]);
   return (
@@ -37,22 +43,26 @@ function UserRow({ user, self, busy, update }) {
         <small>{user.email}</small>
       </td>
       <td>
-        <form
-          className="role-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            update(user, { role });
-          }}
-        >
-          <Select
-            value={role}
-            onChange={setRole}
-            disabled={self || busy}
-            label={`Rola: ${user.email}`}
-            options={Object.entries(roleLabels)}
-          />
-          <button disabled={self || busy || role === user.role}>Zapisz</button>
-        </form>
+        {locked ? (
+          roleLabels[user.role]
+        ) : (
+          <form
+            className="role-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              update(user, { role });
+            }}
+          >
+            <Select
+              value={role}
+              onChange={setRole}
+              disabled={busy}
+              label={`Rola: ${user.email}`}
+              options={options}
+            />
+            <button disabled={busy || role === user.role}>Zapisz</button>
+          </form>
+        )}
       </td>
       <td>
         <span className={`status ${user.is_active ? '' : 'status-cancelled'}`}>
@@ -61,13 +71,15 @@ function UserRow({ user, self, busy, update }) {
       </td>
       <td>{dateLabel(user.created_at)}</td>
       <td>
-        <button
-          className={`button button-outline ${user.is_active ? 'danger-text' : ''}`}
-          disabled={self || busy}
-          onClick={() => update(user, { is_active: !user.is_active })}
-        >
-          {user.is_active ? 'Dezaktywuj' : 'Aktywuj'}
-        </button>
+        {locked ? '—' : (
+          <button
+            className={`button button-outline ${user.is_active ? 'danger-text' : ''}`}
+            disabled={busy}
+            onClick={() => update(user, { is_active: !user.is_active })}
+          >
+            {user.is_active ? 'Dezaktywuj' : 'Aktywuj'}
+          </button>
+        )}
       </td>
     </tr>
   );
@@ -213,7 +225,7 @@ export default function Users() {
                   <UserRow
                     key={user.id}
                     user={user}
-                    self={user.id === currentUser.id}
+                    currentUser={currentUser}
                     busy={busy}
                     update={update}
                   />

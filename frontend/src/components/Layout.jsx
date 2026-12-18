@@ -162,12 +162,14 @@ export default function Layout() {
           <NavLink to="/skanowanie" className="inline">
             <ScanLine size={16} /> Skanuj okładkę
           </NavLink>
-          {['librarian', 'admin'].includes(user?.role) && (
+          {['librarian', 'admin', 'super_admin'].includes(user?.role) && (
             <NavLink className="staff-link" to="/bibliotekarz">
               Bibliotekarz
             </NavLink>
           )}
-          {user?.role === 'admin' && <NavLink to="/admin">Administrator</NavLink>}
+          {['admin', 'super_admin'].includes(user?.role) && (
+            <NavLink to="/admin">{user.role === 'super_admin' ? 'Superadministrator' : 'Administrator'}</NavLink>
+          )}
         </div>
       </nav>
       <main key={location.pathname} id="main" className="container main-content page-enter" tabIndex={-1}>
