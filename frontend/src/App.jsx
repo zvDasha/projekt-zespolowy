@@ -37,7 +37,7 @@ export default function App() {
           <Route path="ulubione" element={<Favorites />} />
           <Route path="rekomendacje" element={<Recommendations />} />
         </Route>
-        <Route element={<Protected roles={['librarian', 'admin']} />}>
+        <Route element={<Protected roles={['librarian', 'admin', 'super_admin']} />}>
           <Route path="bibliotekarz" element={<ManagementLayout />}>
             <Route index element={<Dashboard />} />
             <Route path="ksiazki" element={<ManageBooks />} />
@@ -47,7 +47,7 @@ export default function App() {
             <Route path="import" element={<ImportBooks />} />
           </Route>
         </Route>
-        <Route element={<Protected roles={['admin']} />}>
+        <Route element={<Protected roles={['admin', 'super_admin']} />}>
           <Route path="admin" element={<ManagementLayout admin />}>
             <Route index element={<Dashboard admin />} />
             <Route path="uzytkownicy" element={<Users />} />

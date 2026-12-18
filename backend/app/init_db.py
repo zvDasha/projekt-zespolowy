@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timedelta, timezone
 from werkzeug.security import generate_password_hash
 from sqlalchemy import text
@@ -42,10 +43,25 @@ def init_database():
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
         update_chat_schema(conn)
+        conn.execute(text("""
+            ALTER TABLE users DROP CONSTRAINT IF EXISTS check_user_role,
+            ADD CONSTRAINT check_user_role CHECK (role IN ('reader', 'librarian', 'admin', 'super_admin'))
+        """))
     install_db_rules(engine)
     db = SessionLocal()
     try:
-        if db.query(User).first():
+        has_users = db.query(User).first() is not None
+        password = os.getenv("SUPER_ADMIN_PASSWORD")
+        if password and not db.query(User).filter_by(role="super_admin").first():
+            db.add(User(
+                email="superadmin@library.pl",
+                password_hash=generate_password_hash(password),
+                full_name="Superadministrator",
+                role="super_admin"
+            ))
+
+        if has_users:
+            db.commit()
             _ensure_default_covers(db)
             return
 

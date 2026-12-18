@@ -25,6 +25,7 @@ Nowa baza automatycznie otrzymuje przykładowe książki (wraz z okładkami) i k
 | Czytelnik | maja@library.pl | maja123 |
 | Bibliotekarz | librarian@library.pl | lib123 |
 | Administrator | admin@library.pl | admin123 |
+| Superadministrator | superadmin@library.pl | superadmin123 |
 
 ## 2. Dodawanie książek i okładek
 
